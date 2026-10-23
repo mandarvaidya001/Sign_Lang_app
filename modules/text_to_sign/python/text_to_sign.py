@@ -1,6 +1,7 @@
 import os
 import cv2
 import re
+import sys
 
 
 # ============================================================
@@ -54,6 +55,16 @@ SIGN_FOLDER = os.path.join(
     "Dataset",
     "Sign_Output"
 )
+
+
+# Alphabet images used by Letter Visualization Mode.
+ALPHABET_FOLDER = os.path.join(
+    PROJECT_ROOT,
+    "Dataset",
+    "Alphabet"
+)
+
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
 
 # ============================================================
@@ -363,6 +374,27 @@ def find_sign_folder(
     return None
 
 
+def get_runtime_sign_dictionary():
+    dictionary = dict(SIGN_DICTIONARY)
+
+    if not os.path.isdir(SIGN_FOLDER):
+        return dictionary
+
+    for folder_name in os.listdir(SIGN_FOLDER):
+        folder_path = os.path.join(SIGN_FOLDER, folder_name)
+        if not os.path.isdir(folder_path):
+            continue
+
+        if find_sign_video(folder_name) is None:
+            continue
+
+        phrase = normalize_input(folder_name)
+        if phrase:
+            dictionary[phrase] = folder_name
+
+    return dictionary
+
+
 # ============================================================
 # FIND ANY VIDEO INSIDE SIGN FOLDER
 # ============================================================
@@ -595,6 +627,161 @@ def get_video_for_sign(
 
 
 # ============================================================
+# LETTER VISUALIZATION MODE (Dataset/Alphabet images)
+# ============================================================
+
+def find_letter_image(letter):
+    """
+    Find an image for a letter under Dataset/Alphabet.
+
+    Supported examples:
+      Dataset/Alphabet/A.jpg
+      Dataset/Alphabet/A/A.jpg
+      Dataset/Alphabet/A/sample.png
+
+    Searching is recursive. If each letter has its own folder, the
+    folder name is used to identify the letter. Otherwise, the image
+    filename (without extension) is checked.
+    """
+    if not os.path.isdir(ALPHABET_FOLDER):
+        return None
+
+    target = str(letter).strip().upper()
+    matches = []
+
+    for root, dirs, filenames in os.walk(ALPHABET_FOLDER):
+        folder_letter = os.path.basename(root).strip().upper()
+
+        for filename in filenames:
+            if not filename.lower().endswith(IMAGE_EXTENSIONS):
+                continue
+
+            path = os.path.join(root, filename)
+            stem = os.path.splitext(filename)[0].strip().upper()
+
+            if folder_letter == target:
+                priority = 0
+            elif stem == target:
+                priority = 1
+            elif stem.startswith(target + "_") or stem.startswith(target + "-"):
+                priority = 2
+            else:
+                continue
+
+            matches.append((priority, path.lower(), path))
+
+    if not matches:
+        return None
+
+    matches.sort()
+    return matches[0][2]
+
+
+def show_letter_image(letter, position, total):
+    """Show one alphabet sign image; return False when the user quits."""
+    image_path = find_letter_image(letter)
+
+    if image_path is None:
+        print(f"WARNING: Image for letter '{letter}' was not found in:")
+        print(f"  {ALPHABET_FOLDER}")
+        return True
+
+    image = cv2.imread(image_path)
+    if image is None:
+        print(f"WARNING: Could not read image: {image_path}")
+        return True
+
+    canvas_width, canvas_height = 1600, 900
+    canvas = __import__("numpy").full(
+        (canvas_height, canvas_width, 3), (28, 32, 40), dtype="uint8"
+    )
+
+    height, width = image.shape[:2]
+    max_width, max_height = 1250, 680
+    scale = min(max_width / max(width, 1), max_height / max(height, 1))
+    new_width = max(1, int(width * scale))
+    new_height = max(1, int(height * scale))
+    image = cv2.resize(
+        image, (new_width, new_height),
+        interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+    )
+
+    x = (canvas_width - new_width) // 2
+    y = 115 + (max_height - new_height) // 2
+    canvas[y:y + new_height, x:x + new_width] = image
+
+    cv2.putText(canvas, "TEXT TO SIGN - LETTER MODE", (30, 42),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.putText(canvas, f"Letter: {letter.upper()}   ({position}/{total})", (30, 82),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.8, (100, 230, 190), 2, cv2.LINE_AA)
+    cv2.putText(canvas, "SPACE = next sooner | Q / ESC = stop", (30, 685),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (220, 220, 220), 2, cv2.LINE_AA)
+
+    
+    window_name = "ISL Text-to-Sign - Letter Mode"
+
+    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+
+     # Open in full-screen mode by default
+    cv2.setWindowProperty(
+      window_name,
+      cv2.WND_PROP_FULLSCREEN,
+      cv2.WINDOW_FULLSCREEN
+     )
+
+    cv2.imshow(window_name, canvas)
+
+
+    key = cv2.waitKey(1200) & 0xFF
+    if key in (ord("q"), ord("Q"), 27):
+        cv2.destroyWindow(window_name)
+        return False
+
+    return True
+
+
+def visualize_letters(text):
+    """Display the image for each A-Z letter in the input text."""
+    letters = [
+        char.upper() for char in str(text)
+        if char.isascii() and char.isalpha()
+    ]
+
+    if not letters:
+        print("Enter text containing at least one English letter.")
+        return
+
+    if not os.path.isdir(ALPHABET_FOLDER):
+        print("ERROR: Alphabet image folder was not found:")
+        print(f"  {ALPHABET_FOLDER}")
+        return
+
+    found_any = False
+    print()
+    print("=" * 60)
+    print("LETTER VISUALIZATION SEQUENCE")
+    print(" -> ".join(letters))
+    print("=" * 60)
+
+    for index, letter in enumerate(letters, start=1):
+        image_path = find_letter_image(letter)
+        if image_path is None:
+            print(f"Missing image for '{letter}'. Skipping it.")
+            continue
+
+        found_any = True
+        print(f"{index}/{len(letters)}: {letter} -> {image_path}")
+        if not show_letter_image(letter, index, len(letters)):
+            break
+
+    if not found_any:
+        print("No matching letter images were found.")
+        print("Check the image names or letter folders under Dataset/Alphabet.")
+
+    cv2.destroyAllWindows()
+
+
+# ============================================================
 # FIND LONGEST MATCHING PHRASE
 # ============================================================
 #
@@ -642,7 +829,7 @@ def find_longest_phrase(
     # --------------------------------------------------------
 
     phrases = sorted(
-        SIGN_DICTIONARY.keys(),
+        get_runtime_sign_dictionary().keys(),
         key=lambda x: len(
             x.split()
         ),
@@ -709,6 +896,7 @@ def convert_text_to_signs(
 
 
     signs = []
+    sign_dictionary = get_runtime_sign_dictionary()
 
 
     i = 0
@@ -732,11 +920,7 @@ def convert_text_to_signs(
             phrase, length = match
 
 
-            sign_folder_name = (
-                SIGN_DICTIONARY[
-                    phrase
-                ]
-            )
+            sign_folder_name = sign_dictionary[phrase]
 
 
             signs.append(
@@ -1305,21 +1489,50 @@ def main():
     )
 
     print(
-        "  exit   → Close program"
+        "  exit                 → Close program"
     )
 
     print(
-        "  signs  → Show available signs"
+        "  signs                → Show available word/phrase signs"
     )
 
     print(
-        "  test   → Test phrase matching"
+        "  test                 → Test phrase matching"
     )
+
+    print(
+        "  mode letters         → Switch to letter image mode"
+    )
+
+    print(
+        "  mode words           → Switch back to word/phrase video mode"
+    )
+
+    print(
+        "  letters <text>       → Visualize letters for one input"
+    )
+
+    if len(sys.argv) > 1:
+        if sys.argv[1].lower() in ("--letters", "--spell"):
+            visualize_letters(" ".join(sys.argv[2:]))
+        else:
+            text = " ".join(sys.argv[1:])
+            signs = convert_text_to_signs(text)
+            print_sign_sequence(signs)
+            play_sign_sequence(signs)
+        cv2.destroyAllWindows()
+        return
 
 
     # ========================================================
     # INPUT LOOP
     # ========================================================
+
+    current_mode = "words"
+
+    print()
+    print("Current mode: WORD/PHRASE VIDEO")
+    print("Use 'mode letters' to visualize text one letter at a time.")
 
     while True:
 
@@ -1354,6 +1567,29 @@ def main():
         if text.lower().strip() == "exit":
 
             break
+
+
+        # ----------------------------------------------------
+        # SWITCH MODE
+        # ----------------------------------------------------
+
+        command = text.strip()
+        command_lower = command.lower()
+
+        if command_lower in ("mode letters", "mode letter", "letter mode"):
+            current_mode = "letters"
+            print("Switched to LETTER IMAGE mode.")
+            print(f"Alphabet images: {ALPHABET_FOLDER}")
+            continue
+
+        if command_lower in ("mode words", "mode word", "word mode", "phrase mode"):
+            current_mode = "words"
+            print("Switched to WORD/PHRASE VIDEO mode.")
+            continue
+
+        if command_lower.startswith("letters "):
+            visualize_letters(command.split(maxsplit=1)[1])
+            continue
 
 
         # ----------------------------------------------------
@@ -1394,6 +1630,10 @@ def main():
         # ----------------------------------------------------
         # Convert input
         # ----------------------------------------------------
+
+        if current_mode == "letters":
+            visualize_letters(text)
+            continue
 
         signs = convert_text_to_signs(
             text
