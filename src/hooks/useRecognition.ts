@@ -50,6 +50,7 @@ export function useRecognition(
   const textTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const active = useRef(false);
   const predictionInProgress = useRef(false);
+  const currentMode = useRef<RecognitionMode>("letter");
   
   const clearTimers = useCallback(() => {
     if (predictionTimer.current) clearInterval(predictionTimer.current);
@@ -69,11 +70,12 @@ export function useRecognition(
   const startSession = useCallback(
     async (mode: RecognitionMode) => {
       setError(null);
+      currentMode.current = mode;
       try {
         await predictionService.start(mode);
         setBackendReady(true);
         active.current = true;
-        console.log("Recognition session started");
+        console.log("Recognition session started in mode:", mode);
 
        predictionTimer.current = setInterval(async () => {
   if (!active.current || predictionInProgress.current) return;
@@ -85,17 +87,17 @@ export function useRecognition(
 
     if (!image) return;
 
-    console.log("Captured frame:", image);
-
-    const result = await predictionService.getPrediction(image);
-
-    console.log("BACKEND RESULT:", result);
-
-    setPrediction(result.letter);
-    setConfidence(result.confidence);
-    
-
-
+    if (currentMode.current === "word") {
+      const result = await predictionService.getWordPrediction(image);
+      console.log("BACKEND WORD RESULT:", result);
+      setPrediction(result.word);
+      setConfidence(result.confidence);
+    } else {
+      const result = await predictionService.getPrediction(image);
+      console.log("BACKEND RESULT:", result);
+      setPrediction(result.letter);
+      setConfidence(result.confidence);
+    }
   } catch (err) {
     if (active.current) {
       handleError(err);
@@ -174,7 +176,7 @@ const sendAction = useCallback(
       }
 
       if (action === "letter") {
-        setCursorPosition((pos) => pos + 1);
+        setCursorPosition((pos) => pos + (letter ? letter.length : 1));
       }
     } catch (err) {
       handleError(err);

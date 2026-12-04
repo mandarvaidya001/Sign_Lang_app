@@ -57,11 +57,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  get: (path: string) => request(path, { method: "GET" }),
+  get: <T = unknown>(path: string, signal?: AbortSignal) => request<T>(path, { method: "GET", signal }),
 
-  post: (path: string, body?: unknown) =>
-    request(path, {
+  post: <T = unknown>(path: string, body?: unknown, signal?: AbortSignal) =>
+    request<T>(path, {
       method: "POST",
+      signal,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
 

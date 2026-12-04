@@ -1,13 +1,13 @@
 import { motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Type, BookText, MessageSquare } from "lucide-react";
+import { ArrowLeft, Type, BookText, MessageSquare, Languages } from "lucide-react";
 import { Navbar } from "@/components/Navbar/Navbar";
 import { ModeCard } from "@/components/ModeCard/ModeCard";
 import { AnimatedBackground } from "@/components/Background/AnimatedBackground";
 import type { RecognitionMode } from "@/types";
 
 const MODES: Array<{
-  mode: RecognitionMode;
+  mode: RecognitionMode | "text-to-sign";
   title: string;
   description: string;
   icon: React.ReactNode;
@@ -34,6 +34,13 @@ const MODES: Array<{
     icon: <MessageSquare className="h-5 w-5" aria-hidden="true" />,
     available: false,
   },
+  {
+    mode: "text-to-sign",
+    title: "Text-to-Sign Conversion",
+    description: "Convert written text into sign language using avatar animation.",
+    icon: <Languages className="h-5 w-5" aria-hidden="true" />,
+    available: true,
+  },
 ];
 
 /**
@@ -44,9 +51,9 @@ const MODES: Array<{
 export function ModeSelection() {
   const navigate = useNavigate();
 
-  const handleSelect = (mode: RecognitionMode, available: boolean) => {
+  const handleSelect = (mode: RecognitionMode | "text-to-sign", available: boolean) => {
     if (!available) return;
-    navigate(`/recognition/${mode}`);
+    navigate(mode === "text-to-sign" ? "/text-to-sign" : `/recognition/${mode}`);
   };
 
   return (
@@ -65,12 +72,13 @@ export function ModeSelection() {
         }
       />
 
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-6">
+        <div className="my-auto w-full max-w-4xl py-4">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mb-12 text-center"
+          className="mb-8 text-center"
         >
           <span className="text-xs font-medium uppercase tracking-[0.18em] text-white/40">
             Sign Language Recognition
@@ -80,7 +88,7 @@ export function ModeSelection() {
           </h1>
         </motion.div>
 
-        <div className="grid w-full max-w-4xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2">
           {MODES.map((item, i) => (
             <motion.div
               key={item.mode}
@@ -101,6 +109,7 @@ export function ModeSelection() {
               />
             </motion.div>
           ))}
+        </div>
         </div>
       </main>
     </div>

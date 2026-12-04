@@ -1,47 +1,76 @@
 import { api } from "@/services/api";
 import type {
   BackendStatusResponse,
-  GeneratedTextResponse,
   PredictionResponse,
-  RecognitionAction,
   RecognitionMode,
+  WordPredictionResponse,
 } from "@/types";
 
 /**
- * Talks to the existing recognition pipeline (MediaPipe + TensorFlow) that
- * already runs in the Python backend. This service never predicts anything
- * itself — it only forwards requests and relays whatever the backend says.
+ * Talks to the existing Python recognition backend.
  *
- * Conceptual endpoints, per 06_Backend_API_Architecture.md:
- *   POST /start        start recognition for a given mode
- *   POST /stop          stop recognition, release camera resources
- *   GET  /prediction    latest predicted letter/word
- *   GET  /text           current generated text
- *   POST /action         Space / Enter / Clear / Quit
- *   GET  /status | /health   backend + model readiness
+ * The backend expects an image/frame at:
+ * POST /predict
+ *
+ * The backend then:
+ * 1. Decodes the frame
+ * 2. Extracts hand landmarks
+ * 3. Runs the existing ML model
+ * 4. Returns letter, confidence and hand_count
  */
 export const predictionService = {
-  start(mode: RecognitionMode) {
-    return api.post<void>("/start", { mode });
+  /**
+   * Send one camera frame to the Python backend.
+   */
+  getPrediction(image: Blob) {
+    return api.postImage<PredictionResponse>("/predict", image);
   },
 
+  /**
+   * Send one camera frame to the Python Word Recognition backend.
+   */
+  getWordPrediction(image: Blob) {
+    return api.postImage<WordPredictionResponse>("/predict_word", image);
+  },
+
+  /**
+   * Recognition mode is currently handled by the frontend.
+   * Kept here so the existing hook architecture can be migrated
+   * without breaking the type contract.
+   */
+  start(_mode: RecognitionMode) {
+    void _mode;
+    return Promise.resolve();
+  },
+
+  /**
+   * The current Python backend does not expose /stop.
+   */
   stop() {
-    return api.post<void>("/stop");
+    return Promise.resolve();
   },
 
-  getPrediction() {
-    return api.get<PredictionResponse>("/prediction");
-  },
-
+  /**
+   * The current Python backend does not expose /text yet.
+   */
   getGeneratedText() {
-    return api.get<GeneratedTextResponse>("/text");
+    return api.get("/text") as Promise<{ text: string }>;
   },
-
-  sendAction(action: RecognitionAction) {
-    return api.post<void>("/action", { action });
+  sendAction(
+    action:
+      | "letter"
+      | "space"
+      | "backspace"
+      | "left"
+      | "right"
+      | "enter"
+      | "clear"
+      | "quit",
+    letter?: string
+  ) {
+    return api.post("/action", { action, letter });
   },
-
   getStatus() {
-    return api.get<BackendStatusResponse>("/status");
+    return api.get<BackendStatusResponse>("/health");
   },
 };

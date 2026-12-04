@@ -57,10 +57,54 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path, { method: "GET" }),
-  post: <T>(path: string, body?: unknown) =>
+  get: <T = unknown>(path: string, signal?: AbortSignal) => request<T>(path, { method: "GET", signal }),
+
+  post: <T = unknown>(path: string, body?: unknown, signal?: AbortSignal) =>
     request<T>(path, {
       method: "POST",
+      signal,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
+
+  postImage: async <T>(path: string, image: Blob): Promise<T> => {
+    let response: Response;
+
+    try {
+      const formData = new FormData();
+      formData.append("image", image, "frame.jpg");
+
+      response = await fetch(`${API_BASE_URL}${path}`, {
+        method: "POST",
+        body: formData,
+      });
+    } catch {
+      throw new ApiError(
+        "backend-unavailable",
+        "Can't reach the recognition server right now.",
+      );
+    }
+
+    if (!response.ok) {
+      if (response.status === 503) {
+        throw new ApiError(
+          "model-loading-failed",
+          "The recognition model is still starting up.",
+        );
+      }
+
+      throw new ApiError(
+        "prediction-unavailable",
+        "The recognition server returned an unexpected response.",
+      );
+    }
+
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiError(
+        "prediction-unavailable",
+        "The recognition server returned an invalid response.",
+      );
+    }
+  },
 };

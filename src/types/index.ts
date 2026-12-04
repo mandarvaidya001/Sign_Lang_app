@@ -55,6 +55,17 @@ export interface PredictionResponse {
   hand_count: number;
   success: boolean;
 }
+
+/** Response shape for POST /predict_word */
+export interface WordPredictionResponse {
+  word: string | null;
+  confidence: number;
+  frame_count: number;
+  target_frames: number;
+  has_hands: boolean;
+  success: boolean;
+  message?: string;
+}
 /** Response shape for GET /text */
 export interface GeneratedTextResponse {
   text: string;

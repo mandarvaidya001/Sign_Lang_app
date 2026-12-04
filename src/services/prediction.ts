@@ -1,7 +1,9 @@
 import { api } from "@/services/api";
 import type {
+  BackendStatusResponse,
   PredictionResponse,
   RecognitionMode,
+  WordPredictionResponse,
 } from "@/types";
 
 /**
@@ -25,11 +27,19 @@ export const predictionService = {
   },
 
   /**
+   * Send one camera frame to the Python Word Recognition backend.
+   */
+  getWordPrediction(image: Blob) {
+    return api.postImage<WordPredictionResponse>("/predict_word", image);
+  },
+
+  /**
    * Recognition mode is currently handled by the frontend.
    * Kept here so the existing hook architecture can be migrated
    * without breaking the type contract.
    */
   start(_mode: RecognitionMode) {
+    void _mode;
     return Promise.resolve();
   },
 
@@ -44,23 +54,23 @@ export const predictionService = {
    * The current Python backend does not expose /text yet.
    */
   getGeneratedText() {
-  return api.get("/text") as Promise<{ text: string }>;
-},
-sendAction(
-  action:
-    | "letter"
-    | "space"
-    | "backspace"
-    | "left"
-    | "right"
-    | "enter"
-    | "clear"
-    | "quit",
-  letter?: string
-) {
-  return api.post("/action", { action, letter });
-},
-getStatus() {
-  return api.get("/health");
-},
+    return api.get("/text") as Promise<{ text: string }>;
+  },
+  sendAction(
+    action:
+      | "letter"
+      | "space"
+      | "backspace"
+      | "left"
+      | "right"
+      | "enter"
+      | "clear"
+      | "quit",
+    letter?: string
+  ) {
+    return api.post("/action", { action, letter });
+  },
+  getStatus() {
+    return api.get<BackendStatusResponse>("/health");
+  },
 };
