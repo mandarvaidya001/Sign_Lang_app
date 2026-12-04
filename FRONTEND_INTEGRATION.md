@@ -19,3 +19,6 @@ This frontend-only commit intentionally does not supply backend updates, models 
 Frontend playback defaults to 0.5x, with 0.75x and 1x options, fixed final hold, cancellation handling and bounded caching. Reference videos are served from `/reference-videos/` in each frontend's public directory. These are vocabulary examples, not avatar playback inputs.
 
 All 15 acceptance tests were reported passed by the project owner before publication. Automated checks do not replace browser acceptance testing. Known greeting landmark hand-detection gaps remain unchanged.
+
+## Stable branch update
+This stable branch includes the compatible integrated backend, models and landmarks. The earlier frontend-only branch warning above describes the parent commit, not this stable snapshot. Follow STABLE_SETUP.md for current setup instructions and requirements-runtime.txt for integrated runtime dependencies.

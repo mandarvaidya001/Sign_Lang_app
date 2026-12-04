@@ -21,3 +21,18 @@ env/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# Stable backup: generated, private and training-only files
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+**/dist/
+scratch/
+.env
+.env.*
+!.env.example
+*.log
+*.zip
+/Dataset/Words/
+/csv/
